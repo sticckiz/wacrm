@@ -30,5 +30,16 @@ export async function GET(request: Request) {
       shopify = `error: ${err instanceof Error ? err.message : String(err)}`;
     }
   }
-  return NextResponse.json({ env, shopify });
+  let judgeme = 'not configured';
+  if (process.env.JUDGEME_API_TOKEN && process.env.SHOPIFY_SHOP_DOMAIN) {
+    try {
+      const res = await fetch(
+        `https://judge.me/api/v1/reviews?per_page=1&api_token=${encodeURIComponent(process.env.JUDGEME_API_TOKEN)}&shop_domain=${encodeURIComponent(process.env.SHOPIFY_SHOP_DOMAIN)}`
+      );
+      judgeme = res.ok ? 'ok' : `error: HTTP ${res.status}`;
+    } catch (err) {
+      judgeme = `error: ${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+  return NextResponse.json({ env, shopify, judgeme });
 }
