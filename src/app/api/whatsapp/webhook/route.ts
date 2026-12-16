@@ -25,6 +25,7 @@ import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { handleIntegrationButton } from '@/lib/integrations/handlers'
+import { captureReviewReply } from '@/lib/integrations/reviews'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
   applyBroadcastRecipientStatus,
@@ -903,6 +904,15 @@ async function processMessage(
       conversationId: conversation.id,
       payload: interactiveReplyId,
     }).catch((err) => console.error('[integrations] button dispatch failed:', err))
+  } else if (message.type === 'text' || message.type === 'image') {
+    // WhatsApp → Judge.me review: text/photo after a star rating.
+    await captureReviewReply({
+      accountId,
+      conversationId: conversation.id,
+      phone: contactRecord.phone,
+      text: inboundText,
+      imageMediaId: message.image?.id ?? null,
+    }).catch((err) => console.error('[integrations] review capture failed:', err))
   }
 
   const automationTriggers: (

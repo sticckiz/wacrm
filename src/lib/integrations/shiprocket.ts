@@ -88,6 +88,7 @@ async function apiToken(): Promise<string | null> {
 export interface ShiprocketOrderInfo {
   phone: string | null;
   name: string | null;
+  email: string | null;
   orderNumber: string | null;
   isCod: boolean;
   firstProduct: string | null;
@@ -107,6 +108,7 @@ export async function fetchShiprocketOrder(srOrderId: string): Promise<Shiprocke
   return {
     phone: str(d.customer_phone) || null,
     name: str(d.customer_name) || null,
+    email: str(d.customer_email) || null,
     orderNumber: orderNumberFrom(str(d.channel_order_id)),
     isCod: str(d.payment_method).toLowerCase() === 'cod',
     firstProduct: products[0] ? str(products[0].name) || null : null,

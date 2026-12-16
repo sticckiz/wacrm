@@ -22,8 +22,10 @@ export const TEMPLATES = {
   cart1: 'sticckiz_cart_reminder_1',
   cart2: 'sticckiz_cart_reminder_2',
   cart3: 'sticckiz_cart_reminder_3',
-  /** body: {{1}} name, {{2}} product. URL button suffix: product handle path */
+  /** body: {{1}} name, {{2}} order no. URL button suffix: product handle path (fallback) */
   review: 'sticckiz_review_request',
+  /** body: {{1}} name, {{2}} order no. 5 QR buttons: 5★ … 1★ (payload sx:rate<N>:<order>) */
+  reviewRating: 'sticckiz_review_rating',
 } as const;
 
 export const TEMPLATE_LANGUAGE = process.env.INTEGRATIONS_TEMPLATE_LANGUAGE || 'en';

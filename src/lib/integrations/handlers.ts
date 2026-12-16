@@ -21,6 +21,7 @@ import {
 import { fetchShiprocketOrder, type TrackingUpdate } from './shiprocket';
 import type { AbandonedCart } from './cart';
 import { cancelCartJobs, scheduleJob } from './jobs';
+import { handleRatingTap } from './reviews';
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {});
@@ -63,6 +64,11 @@ export async function handleShopifyOrder(accountId: string, order: Json): Promis
   const phone = firstPhone(order.phone, shipping.phone, billing.phone, customer.phone);
   const name =
     s(shipping.first_name) || s(customer.first_name) || s(billing.first_name) || 'there';
+  const fullName =
+    [s(shipping.first_name), s(shipping.last_name)].filter(Boolean).join(' ') ||
+    [s(customer.first_name), s(customer.last_name)].filter(Boolean).join(' ') ||
+    name;
+  const email = s(order.email) || s(order.contact_email) || s(customer.email) || null;
   const isCod = isCodOrder(order);
   const total = s(order.total_price);
 
@@ -84,6 +90,9 @@ export async function handleShopifyOrder(accountId: string, order: Json): Promis
         total,
         cod_status: isCod ? 'pending' : null,
         product_handle: handle,
+        product_id: firstProductId || null,
+        email,
+        customer_full_name: fullName,
         data: { items: orderItemsSummary(order, 10) },
         updated_at: new Date().toISOString(),
       },
@@ -150,6 +159,8 @@ async function findOrderForTracking(accountId: string, u: TrackingUpdate): Promi
         order_number: orderNumber,
         phone,
         customer_name: (info.name || 'there').split(' ')[0],
+        customer_full_name: info.name,
+        email: info.email,
         is_cod: info.isCod,
         awb: u.awb,
         data: { source: 'shiprocket', first_product: info.firstProduct },
@@ -257,6 +268,18 @@ export async function handleIntegrationButton(args: {
   if (!args.payload.startsWith(BUTTON_PREFIX)) return false;
   const [action, ref] = args.payload.slice(BUTTON_PREFIX.length).split(':');
   if (!action || !ref) return false;
+
+  const rate = /^rate([1-5])$/.exec(action);
+  if (rate) {
+    await handleRatingTap({
+      accountId: args.accountId,
+      conversationId: args.conversationId,
+      orderNumber: ref,
+      rating: Number(rate[1]),
+    });
+    await logEvent('button', `rated ${rate[1]}`, { order: ref });
+    return true;
+  }
 
   const { data } = await supabaseAdmin()
     .from('integration_orders')

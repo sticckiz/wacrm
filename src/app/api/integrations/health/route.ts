@@ -18,6 +18,7 @@ export async function GET(request: Request) {
     SHOPIFY_CLIENT_ID: !!process.env.SHOPIFY_CLIENT_ID,
     SHOPIFY_CLIENT_SECRET: !!process.env.SHOPIFY_CLIENT_SECRET,
     SHIPROCKET_API: !!process.env.SHIPROCKET_API_EMAIL && !!process.env.SHIPROCKET_API_PASSWORD,
+    JUDGEME_API_TOKEN: !!process.env.JUDGEME_API_TOKEN,
   };
   let shopify: string;
   if (!shopifyAdminConfigured()) {

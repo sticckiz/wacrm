@@ -4,6 +4,7 @@
 import { supabaseAdmin } from '@/lib/automations/admin-client';
 import { TEMPLATES } from './config';
 import { sendTemplateToPhone } from './send';
+import { judgemeConfigured } from './reviews';
 
 export interface ScheduleArgs {
   accountId: string;
@@ -79,14 +80,28 @@ async function runJob(job: JobRow): Promise<'sent' | 'cancelled'> {
     return 'sent';
   }
   if (job.kind === 'review_request') {
-    await sendTemplateToPhone({
-      accountId: job.account_id,
-      phone: job.phone,
-      name: d.name,
-      template: TEMPLATES.review,
-      body: [d.name, d.orderNumber],
-      buttons: { 0: d.reviewPath },
-    });
+    const orderNo = String(d.orderNumber).replace(/^#/, '');
+    // Star rating in WhatsApp → Judge.me (falls back to the link template
+    // if Judge.me isn't configured).
+    if (judgemeConfigured()) {
+      await sendTemplateToPhone({
+        accountId: job.account_id,
+        phone: job.phone,
+        name: d.name,
+        template: TEMPLATES.reviewRating,
+        body: [d.name, d.orderNumber],
+        buttons: Object.fromEntries([5, 4, 3, 2, 1].map((n, i) => [i, `sx:rate${n}:${orderNo}`])),
+      });
+    } else {
+      await sendTemplateToPhone({
+        accountId: job.account_id,
+        phone: job.phone,
+        name: d.name,
+        template: TEMPLATES.review,
+        body: [d.name, d.orderNumber],
+        buttons: { 0: d.reviewPath },
+      });
+    }
     return 'sent';
   }
   throw new Error(`unknown job kind ${job.kind}`);
