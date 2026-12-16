@@ -75,6 +75,8 @@ const APP_LOCALE = ["en", "pt", "es", "ko"].includes(process.env.NEXT_PUBLIC_APP
  * below mirrors turbopack.resolveAlias.
  */
 const nextConfig = {
+  // Do not advertise the framework in an X-Powered-By header.
+  poweredByHeader: false,
   webpack(config) {
     config.resolve.alias = {
       ...config.resolve.alias,
