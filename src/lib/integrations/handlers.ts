@@ -44,10 +44,14 @@ const ORDER_COLS =
   'id, account_id, shopify_order_id, order_number, phone, customer_name, is_cod, cod_status, awb, product_handle';
 
 async function updateOrder(id: string, patch: Record<string, unknown>) {
-  await supabaseAdmin()
-    .from('integration_orders')
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('id', id);
+  const db = supabaseAdmin();
+  const next: Record<string, unknown> = { ...patch, updated_at: new Date().toISOString() };
+  if (patch.data && typeof patch.data === 'object') {
+    // Merge into the existing JSON so earlier keys (items, source) survive.
+    const { data: row } = await db.from('integration_orders').select('data').eq('id', id).maybeSingle();
+    next.data = { ...((row?.data as Record<string, unknown>) ?? {}), ...(patch.data as Record<string, unknown>) };
+  }
+  await db.from('integration_orders').update(next).eq('id', id);
 }
 
 // ============================================================
@@ -260,14 +264,34 @@ export async function handleAbandonedCart(accountId: string, cart: AbandonedCart
 // Quick-reply buttons on our templates (sx:…)
 // ============================================================
 
+function samePhone(a: string | null | undefined, b: string | null | undefined): boolean {
+  const da = (a ?? '').replace(/\D/g, '').slice(-10);
+  const db = (b ?? '').replace(/\D/g, '').slice(-10);
+  return da.length === 10 && da === db;
+}
+
 export async function handleIntegrationButton(args: {
   accountId: string;
   conversationId: string;
   payload: string;
+  /** Phone of the contact who tapped — must match the order's phone. */
+  fromPhone: string | null | undefined;
 }): Promise<boolean> {
   if (!args.payload.startsWith(BUTTON_PREFIX)) return false;
   const [action, ref] = args.payload.slice(BUTTON_PREFIX.length).split(':');
   if (!action || !ref) return false;
+
+  // Only the customer the order belongs to can act on it.
+  const { data: owner } = await supabaseAdmin()
+    .from('integration_orders')
+    .select('phone')
+    .eq('account_id', args.accountId)
+    .eq('order_number', ref)
+    .maybeSingle();
+  if (owner && !samePhone(owner.phone, args.fromPhone)) {
+    await logEvent('button', `ignored: tap from a different phone for order ${ref}`, { action });
+    return true;
+  }
 
   const rate = /^rate([1-5])$/.exec(action);
   if (rate) {

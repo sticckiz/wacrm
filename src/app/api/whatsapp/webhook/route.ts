@@ -903,6 +903,7 @@ async function processMessage(
       accountId,
       conversationId: conversation.id,
       payload: interactiveReplyId,
+      fromPhone: contactRecord.phone,
     }).catch((err) => console.error('[integrations] button dispatch failed:', err))
   } else if (message.type === 'text' || message.type === 'image') {
     // WhatsApp → Judge.me review: text/photo after a star rating.

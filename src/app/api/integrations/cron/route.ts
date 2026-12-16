@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { tokenMatches } from '@/lib/integrations/config';
-import { runDueJobs } from '@/lib/integrations/jobs';
+import { pruneOldRows, runDueJobs } from '@/lib/integrations/jobs';
 
 /**
  * GET /api/integrations/cron?token=<INTEGRATIONS_TOKEN>
@@ -15,6 +15,8 @@ export async function GET(request: Request) {
   }
   try {
     const result = await runDueJobs();
+    // Once an hour is plenty for housekeeping.
+    if (new Date().getUTCMinutes() < 5) await pruneOldRows().catch(() => undefined);
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

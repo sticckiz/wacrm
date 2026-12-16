@@ -19,6 +19,17 @@ import { logEvent, sendTextInConversation } from './send';
 
 const OPEN_WINDOW_HOURS = 24;
 
+const QUESTION_WORDS =
+  /\b(where|when|status|track|tracking|refund|return|cancel|replace|exchange|kab|kahan|kaha|kaise|order\s*(id|no|number))\b/i;
+
+/** Short message that reads like a support question, not a review. */
+export function looksLikeQuestion(text: string): boolean {
+  const t = text.trim();
+  if (t.length > 160) return false;
+  // Long messages with a stray keyword are usually real reviews.
+  return t.endsWith('?') || (t.length <= 60 && QUESTION_WORDS.test(t));
+}
+
 type ReviewRow = {
   id: string;
   account_id: string;
@@ -211,6 +222,9 @@ export async function captureReviewReply(args: {
       await reply('No problem! Thank you for shopping with Sticckiz 💜');
       return true;
     }
+    // A question ("where is my order?") is not a review — leave it for
+    // the team in the inbox and keep the review open.
+    if (looksLikeQuestion(text)) return false;
     if (text.length < 3) {
       await reply('Could you write a little more? Even one sentence helps 🙂');
       return true;

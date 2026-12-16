@@ -66,6 +66,7 @@ export async function integrationAccountId(): Promise<string> {
   const { data, error } = await supabaseAdmin()
     .from('whatsapp_config')
     .select('account_id')
+    .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
   if (error || !data?.account_id) throw new Error('No WhatsApp config found for integrations');

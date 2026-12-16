@@ -107,6 +107,18 @@ async function runJob(job: JobRow): Promise<'sent' | 'cancelled'> {
   throw new Error(`unknown job kind ${job.kind}`);
 }
 
+/** Keep the logs small: events 30 days, finished jobs 60 days. */
+export async function pruneOldRows(): Promise<void> {
+  const db = supabaseAdmin();
+  const days = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000).toISOString();
+  await db.from('integration_events').delete().lt('created_at', days(30));
+  await db
+    .from('integration_jobs')
+    .delete()
+    .in('status', ['sent', 'cancelled', 'failed'])
+    .lt('updated_at', days(60));
+}
+
 export async function runDueJobs(limit = 25): Promise<{ sent: number; cancelled: number; failed: number }> {
   const db = supabaseAdmin();
   const now = new Date().toISOString();

@@ -85,3 +85,20 @@ describe('Shopify order helpers', () => {
     expect(orderItemsSummary(order)).toBe('S1 x1, S2 x1, S3 x1 +2 more');
   });
 });
+
+import { looksLikeQuestion } from './reviews';
+describe('review capture', () => {
+  it('treats support questions as non-reviews', () => {
+    expect(looksLikeQuestion('where is my order?')).toBe(true);
+    expect(looksLikeQuestion('order kab aayega')).toBe(true);
+    expect(looksLikeQuestion('I want a refund')).toBe(true);
+    expect(looksLikeQuestion('Loved the stickers, great quality and fast delivery!')).toBe(false);
+    expect(looksLikeQuestion('Bahut badhiya stickers hai')).toBe(false);
+  });
+});
+describe('review capture edge cases', () => {
+  it('keeps longer reviews that mention a keyword', () => {
+    expect(looksLikeQuestion('Love how they look on my laptop, quality is top notch and delivery was quick')).toBe(false);
+    expect(looksLikeQuestion('kya mast stickers hai yaar')).toBe(false);
+  });
+});

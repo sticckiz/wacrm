@@ -14,6 +14,11 @@ const tablesWithoutDomainData = new Set([
   "account_invitations",
   "member_presence",
   "pending_message_statuses",
+  // Store integrations (070/071): written only by server webhooks for the
+  // store owner's account, never for a teammate's personal account.
+  "integration_orders",
+  "integration_jobs",
+  "integration_reviews",
 ]);
 
 function accountScopedTables(): Set<string> {
