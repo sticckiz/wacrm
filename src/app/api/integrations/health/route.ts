@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { tokenMatches } from '@/lib/integrations/config';
 import { shopifyAdminConfigured, shopName } from '@/lib/integrations/shopify';
+import { apiToken } from '@/lib/integrations/shiprocket';
 
 /**
  * GET /api/integrations/health?token=<INTEGRATIONS_TOKEN>
@@ -41,5 +42,13 @@ export async function GET(request: Request) {
       judgeme = `error: ${err instanceof Error ? err.message : String(err)}`;
     }
   }
-  return NextResponse.json({ env, shopify, judgeme });
+  let shiprocket = 'not configured';
+  if (env.SHIPROCKET_API) {
+    try {
+      shiprocket = (await apiToken()) ? 'ok' : 'error: login failed (check email/password)';
+    } catch (err) {
+      shiprocket = `error: ${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+  return NextResponse.json({ env, shopify, judgeme, shiprocket });
 }

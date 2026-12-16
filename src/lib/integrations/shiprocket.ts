@@ -64,7 +64,7 @@ export function parseTracking(body: unknown): TrackingUpdate | null {
 
 let cached: { token: string; expiresAt: number } | null = null;
 
-async function apiToken(): Promise<string | null> {
+export async function apiToken(): Promise<string | null> {
   const email = process.env.SHIPROCKET_API_EMAIL;
   const password = process.env.SHIPROCKET_API_PASSWORD;
   if (!email || !password) return null;
