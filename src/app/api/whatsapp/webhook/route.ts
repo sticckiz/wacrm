@@ -24,6 +24,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { handleIntegrationButton } from '@/lib/integrations/handlers'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
   applyBroadcastRecipientStatus,
@@ -892,6 +893,17 @@ async function processMessage(
         },
       })
   const contentConsumed = flowConsumed || automationConsumed
+
+  // Store integrations: COD confirm/cancel and NDR buttons on our own
+  // templates carry an `sx:` payload (src/lib/integrations). Handle them
+  // here; the automations below still see the tap as usual.
+  if (interactiveReplyId && interactiveReplyId.startsWith('sx:')) {
+    await handleIntegrationButton({
+      accountId,
+      conversationId: conversation.id,
+      payload: interactiveReplyId,
+    }).catch((err) => console.error('[integrations] button dispatch failed:', err))
+  }
 
   const automationTriggers: (
     | 'new_contact_created'

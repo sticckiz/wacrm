@@ -1,0 +1,65 @@
+// ============================================================
+// Store integrations (Sticckiz): Shopify orders, Shiprocket tracking,
+// Shiprocket Checkout (Fastrr) abandoned carts, Judge.me review links.
+//
+// Single-store setup: everything is configured through environment
+// variables (Hostinger → Environment variables) plus the template
+// names below. Nothing here is exposed to the browser.
+// ============================================================
+
+import { timingSafeEqual } from 'node:crypto';
+import { supabaseAdmin } from '@/lib/automations/admin-client';
+
+/** Meta template names the integrations send. Create these in Templates. */
+export const TEMPLATES = {
+  /** body: {{1}} name, {{2}} order no, {{3}} total, {{4}} items. QR buttons: Confirm, Cancel */
+  codConfirm: 'sticckiz_cod_confirm',
+  /** body: {{1}} name, {{2}} order no, {{3}} courier. URL button suffix: AWB */
+  shipped: 'sticckiz_order_shipped',
+  /** body: {{1}} name, {{2}} order no. QR buttons: Re-attempt delivery, Cancel order */
+  ndr: 'sticckiz_delivery_failed',
+  /** body: {{1}} name. URL button suffix: checkout path */
+  cart1: 'sticckiz_cart_reminder_1',
+  cart2: 'sticckiz_cart_reminder_2',
+  cart3: 'sticckiz_cart_reminder_3',
+  /** body: {{1}} name, {{2}} product. URL button suffix: product handle path */
+  review: 'sticckiz_review_request',
+} as const;
+
+export const TEMPLATE_LANGUAGE = process.env.INTEGRATIONS_TEMPLATE_LANGUAGE || 'en';
+
+/** Minutes after the abandon-cart webhook for each reminder. */
+export const CART_REMINDER_MINUTES = [30, 6 * 60, 24 * 60] as const;
+
+/** Days after "Delivered" before the review request. */
+export const REVIEW_DELAY_DAYS = 3;
+
+export const STORE_URL = (process.env.STORE_URL || 'https://sticckiz.com').replace(/\/+$/, '');
+
+/** Button payload prefix for our quick replies, e.g. `sx:cod_confirm:15506`. */
+export const BUTTON_PREFIX = 'sx:';
+
+/** Constant-time check of the shared token in the inbound URLs. */
+export function tokenMatches(supplied: string | null | undefined): boolean {
+  const expected = process.env.INTEGRATIONS_TOKEN;
+  if (!expected || !supplied) return false;
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+let cachedAccountId: string | null = null;
+
+/** The one account this install serves (owner of the WhatsApp config). */
+export async function integrationAccountId(): Promise<string> {
+  if (process.env.INTEGRATIONS_ACCOUNT_ID) return process.env.INTEGRATIONS_ACCOUNT_ID;
+  if (cachedAccountId) return cachedAccountId;
+  const { data, error } = await supabaseAdmin()
+    .from('whatsapp_config')
+    .select('account_id')
+    .limit(1)
+    .maybeSingle();
+  if (error || !data?.account_id) throw new Error('No WhatsApp config found for integrations');
+  cachedAccountId = data.account_id as string;
+  return cachedAccountId;
+}
