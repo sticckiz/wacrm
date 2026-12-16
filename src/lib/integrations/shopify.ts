@@ -146,3 +146,66 @@ export async function shopName(): Promise<string> {
   const data = await gql<{ shop: { name: string } }>(`query { shop { name } }`, {});
   return data.shop.name;
 }
+
+export interface ShopifyOrderLookup {
+  shopifyOrderId: string;
+  phone: string | null;
+  email: string | null;
+  firstName: string | null;
+  fullName: string | null;
+  isCod: boolean;
+  productId: string | null;
+  productHandle: string | null;
+}
+
+/**
+ * Look an order up by its number (e.g. "15498"). Used for orders the
+ * orders/create webhook never saw. Needs the app's protected customer
+ * data access (name, email, phone) for the contact fields.
+ */
+export async function shopifyOrderByNumber(orderNumber: string): Promise<ShopifyOrderLookup | null> {
+  if (!shopifyAdminConfigured()) return null;
+  const data = await gql<{
+    orders: {
+      nodes: {
+        legacyResourceId: string;
+        email: string | null;
+        phone: string | null;
+        paymentGatewayNames: string[];
+        displayFinancialStatus: string | null;
+        customer: { firstName: string | null; lastName: string | null; email: string | null; phone: string | null } | null;
+        shippingAddress: { firstName: string | null; lastName: string | null; phone: string | null } | null;
+        billingAddress: { phone: string | null } | null;
+        lineItems: { nodes: { product: { legacyResourceId: string; handle: string } | null }[] };
+      }[];
+    };
+  }>(
+    `query($q: String!) {
+       orders(first: 1, query: $q) {
+         nodes {
+           legacyResourceId email phone paymentGatewayNames displayFinancialStatus
+           customer { firstName lastName email phone }
+           shippingAddress { firstName lastName phone }
+           billingAddress { phone }
+           lineItems(first: 1) { nodes { product { legacyResourceId handle } } }
+         }
+       }
+     }`,
+    { q: `name:${orderNumber}` }
+  );
+  const o = data.orders.nodes[0];
+  if (!o) return null;
+  const first = o.shippingAddress?.firstName || o.customer?.firstName || null;
+  const last = o.shippingAddress?.lastName || o.customer?.lastName || null;
+  const product = o.lineItems.nodes[0]?.product ?? null;
+  return {
+    shopifyOrderId: o.legacyResourceId,
+    phone: o.shippingAddress?.phone || o.phone || o.customer?.phone || o.billingAddress?.phone || null,
+    email: o.email || o.customer?.email || null,
+    firstName: first,
+    fullName: [first, last].filter(Boolean).join(' ') || null,
+    isCod: isCodOrder({ payment_gateway_names: o.paymentGatewayNames, financial_status: (o.displayFinancialStatus ?? '').toLowerCase() }),
+    productId: product?.legacyResourceId ?? null,
+    productHandle: product?.handle ?? null,
+  };
+}

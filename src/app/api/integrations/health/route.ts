@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { tokenMatches } from '@/lib/integrations/config';
-import { shopifyAdminConfigured, shopName } from '@/lib/integrations/shopify';
+import { shopifyAdminConfigured, shopName, shopifyOrderByNumber } from '@/lib/integrations/shopify';
 import { apiToken } from '@/lib/integrations/shiprocket';
 
 /**
@@ -27,6 +27,13 @@ export async function GET(request: Request) {
   } else {
     try {
       shopify = `ok: ${await shopName()}`;
+      const probe = new URL(request.url).searchParams.get('order');
+      if (probe) {
+        const o = await shopifyOrderByNumber(probe);
+        shopify += o
+          ? ` | order ${probe}: phone ${o.phone ? 'yes' : 'NO'}, email ${o.email ? 'yes' : 'NO'}, name ${o.firstName ? 'yes' : 'NO'}`
+          : ` | order ${probe}: not found`;
+      }
     } catch (err) {
       shopify = `error: ${err instanceof Error ? err.message : String(err)}`;
     }

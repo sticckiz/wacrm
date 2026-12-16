@@ -17,6 +17,7 @@ import {
   orderItemsSummary,
   productHandle,
   shopifyAdminConfigured,
+  shopifyOrderByNumber,
 } from './shopify';
 import { fetchShiprocketOrder, type TrackingUpdate } from './shiprocket';
 import type { AbandonedCart } from './cart';
@@ -149,7 +150,42 @@ async function findOrderForTracking(accountId: string, u: TrackingUpdate): Promi
     if (byNum) return byNum as OrderRow;
   }
 
-  // Not seen via Shopify (older order) — ask Shiprocket, if configured.
+  // Not seen via the webhook (older order) — look it up in Shopify first.
+  // (Shiprocket's API masks the buyer's phone as "xxxxxxxxxx".)
+  if (u.orderNumber && shopifyAdminConfigured()) {
+    try {
+      const so = await shopifyOrderByNumber(u.orderNumber);
+      const sPhone = firstPhone(so?.phone);
+      if (so && sPhone) {
+        const { data: created } = await db
+          .from('integration_orders')
+          .upsert(
+            {
+              account_id: accountId,
+              shopify_order_id: so.shopifyOrderId,
+              order_number: u.orderNumber,
+              phone: sPhone,
+              customer_name: so.firstName || 'there',
+              customer_full_name: so.fullName,
+              email: so.email,
+              is_cod: so.isCod,
+              awb: u.awb,
+              product_id: so.productId,
+              product_handle: so.productHandle,
+              data: { source: 'shopify_lookup' },
+            },
+            { onConflict: 'account_id,order_number' }
+          )
+          .select(ORDER_COLS)
+          .single();
+        if (created) return created as OrderRow;
+      }
+    } catch (err) {
+      console.error('[integrations] Shopify order lookup failed:', err);
+    }
+  }
+
+  // Last resort: Shiprocket (works only if it returns an unmasked phone).
   if (!u.srOrderId) return null;
   const info = await fetchShiprocketOrder(u.srOrderId);
   const phone = firstPhone(info?.phone);
