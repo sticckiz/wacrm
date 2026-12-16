@@ -172,14 +172,16 @@ export async function handleTracking(accountId: string, u: TrackingUpdate): Prom
     return `ignored status ${u.status}`;
   }
 
+  // Find the customer first, so an unknown AWB doesn't burn the
+  // dedupe slot (a later update can still match once we know them).
+  const order = await findOrderForTracking(accountId, u);
+  if (!order || !order.phone) return `no customer found for AWB ${u.awb}`;
+
   // One message per AWB per event (NDR: once per day).
   const day = new Date().toISOString().slice(0, 10);
   const key = `logistics:${u.awb}:${u.event}${u.event === 'ndr' ? `:${day}` : ''}`;
   const first = await logEvent('logistics_dedupe', 'claimed', { status: u.status }, key);
   if (!first) return `duplicate ${u.event} for ${u.awb}`;
-
-  const order = await findOrderForTracking(accountId, u);
-  if (!order || !order.phone) return `no customer found for AWB ${u.awb}`;
   await updateOrder(order.id, { awb: u.awb, last_ship_status: u.status });
   const name = order.customer_name || 'there';
 
