@@ -28,8 +28,15 @@ export const TEMPLATES = {
 
 export const TEMPLATE_LANGUAGE = process.env.INTEGRATIONS_TEMPLATE_LANGUAGE || 'en';
 
-/** Minutes after the abandon-cart webhook for each reminder. */
-export const CART_REMINDER_MINUTES = [30, 6 * 60, 24 * 60] as const;
+/**
+ * Minutes after the abandon-cart webhook for each reminder. Fastrr
+ * itself waits 15 minutes before firing the webhook (its "Time"
+ * setting), so these land at ~30 min, 6 h and 24 h after abandonment.
+ */
+export const FASTRR_WEBHOOK_DELAY_MINUTES = 15;
+export const CART_REMINDER_MINUTES = [30, 6 * 60, 24 * 60].map(
+  (m) => m - FASTRR_WEBHOOK_DELAY_MINUTES
+);
 
 /** Days after "Delivered" before the review request. */
 export const REVIEW_DELAY_DAYS = 3;
