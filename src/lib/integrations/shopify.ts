@@ -173,7 +173,6 @@ export async function shopifyOrderByNumber(orderNumber: string): Promise<Shopify
         phone: string | null;
         paymentGatewayNames: string[];
         displayFinancialStatus: string | null;
-        customer: { firstName: string | null; lastName: string | null; email: string | null; phone: string | null } | null;
         shippingAddress: { firstName: string | null; lastName: string | null; phone: string | null } | null;
         billingAddress: { phone: string | null } | null;
         lineItems: { nodes: { product: { legacyResourceId: string; handle: string } | null }[] };
@@ -184,7 +183,6 @@ export async function shopifyOrderByNumber(orderNumber: string): Promise<Shopify
        orders(first: 1, query: $q) {
          nodes {
            legacyResourceId email phone paymentGatewayNames displayFinancialStatus
-           customer { firstName lastName email phone }
            shippingAddress { firstName lastName phone }
            billingAddress { phone }
            lineItems(first: 1) { nodes { product { legacyResourceId handle } } }
@@ -195,13 +193,14 @@ export async function shopifyOrderByNumber(orderNumber: string): Promise<Shopify
   );
   const o = data.orders.nodes[0];
   if (!o) return null;
-  const first = o.shippingAddress?.firstName || o.customer?.firstName || null;
-  const last = o.shippingAddress?.lastName || o.customer?.lastName || null;
+  // Order-level fields only: the customer object needs read_customers.
+  const first = o.shippingAddress?.firstName || null;
+  const last = o.shippingAddress?.lastName || null;
   const product = o.lineItems.nodes[0]?.product ?? null;
   return {
     shopifyOrderId: o.legacyResourceId,
-    phone: o.shippingAddress?.phone || o.phone || o.customer?.phone || o.billingAddress?.phone || null,
-    email: o.email || o.customer?.email || null,
+    phone: o.shippingAddress?.phone || o.phone || o.billingAddress?.phone || null,
+    email: o.email || null,
     firstName: first,
     fullName: [first, last].filter(Boolean).join(' ') || null,
     isCod: isCodOrder({ payment_gateway_names: o.paymentGatewayNames, financial_status: (o.displayFinancialStatus ?? '').toLowerCase() }),
