@@ -140,3 +140,9 @@ export function orderItemsSummary(order: Json, max = 3): string {
   if (names.length <= max) return names.join(', ');
   return `${names.slice(0, max).join(', ')} +${names.length - max} more`;
 }
+
+/** Connection check for the health route. */
+export async function shopName(): Promise<string> {
+  const data = await gql<{ shop: { name: string } }>(`query { shop { name } }`, {});
+  return data.shop.name;
+}
