@@ -95,11 +95,18 @@ export interface ShiprocketOrderInfo {
 }
 
 export async function fetchShiprocketOrder(srOrderId: string): Promise<ShiprocketOrderInfo | null> {
-  const token = await apiToken();
+  const url = `https://apiv2.shiprocket.in/v1/external/orders/show/${encodeURIComponent(srOrderId)}`;
+  let token = await apiToken();
   if (!token) return null;
-  const res = await fetch(`https://apiv2.shiprocket.in/v1/external/orders/show/${encodeURIComponent(srOrderId)}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  let res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  // The same API user may be shared with another tool; if our cached
+  // token was invalidated, log in again once.
+  if (res.status === 401) {
+    cached = null;
+    token = await apiToken();
+    if (!token) return null;
+    res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  }
   if (!res.ok) return null;
   const json = (await res.json()) as { data?: Json };
   const d = json.data;
